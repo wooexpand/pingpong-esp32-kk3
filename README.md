@@ -1,24 +1,24 @@
 # PingPong KK3
 
-KK3 tar den lokala webbsidan och WebSocket från KK2 och byter de två LED-utgångarna mot en övre och en undre motor. KK2:s historik och den ursprungliga LED-demon finns kvar i `pingpong-kk2/` och är oförändrad här.
+KK3 styr en övre och en undre motor från en lokal webbsida över WebSocket. Webbsidan och protokollet bygger vidare på KK2, som ligger kvar oförändrad i `pingpong-kk2/`.
 
 Det här är en prototyp. Timeout vid utebliven kommunikation och stopp vid frånkoppling är programvaruskydd. Det är inte en industriellt certifierad säkerhetsfunktion, och det finns inget nödstopp i hårdvaran.
 
-## KK2 och KK3
+## Motorer
 
-| | KK2 | KK3 |
-| --- | --- | --- |
-| Utgång | LED på GPIO14 och GPIO15 | Samma två ben, anslutna till två Adafruit 5648 |
-| Sida | Ljusstyrka för två lysdioder | Övre och undre motor, 0–100 % PWM |
-| Start | Lampan tänds först efter start | Motorerna snurrar först efter start. I stoppat läge gör reglagen inget |
-| Timeout | Ungefär 60 sekunder utan kommando | Hjärtslag var 500 ms. Inget hjärtslag på mer än 2000 ms stoppar motorerna |
-| Frånkoppling | Stopp när den sista sidan kopplar från | Styrsessionen stoppar direkt. Återanslutning startar inte om |
+| | Motorstyrning |
+| --- | --- |
+| Utgång | GPIO14 till den övre motorn och GPIO15 till den undre, via två Adafruit 5648 |
+| Sida | Övre och undre motor, 0–100 % PWM |
+| Start | Motorerna snurrar först efter start. I stoppat läge gör reglagen inget |
+| Timeout | Hjärtslag var 500 ms. Inget hjärtslag på mer än 2000 ms stoppar motorerna |
+| Frånkoppling | Styrsessionen stoppar direkt. Återanslutning startar inte om |
 
 ## Hårdvara
 
 Värden som redan använts på testriggen. De är oförändrade i firmware:
 
-- ESP32-S3. Arduino-ESP32 3.x använder `ledcAttach()` / `ledcWrite()`
+- ESP32-S3. Motor-PWM går via Arduino-ESP32 3.x och anropen `ledcAttach()` / `ledcWrite()`
 - Övre motor på GPIO14, undre motor på GPIO15
 - PWM 2000 Hz, 12 bitar, 0–4095
 - Två Adafruit 5648. Motormatningen är 3,3 V, från en powerbank på 5 V via Electrokit EKM043
@@ -36,7 +36,7 @@ npm run build
 python ../tools/deploy_web.py
 ```
 
-`deploy_web.py` kopierar `web/dist` till `esp32/data`. Sidans resurser skickas med `Cache-Control: no-store`. Service Worker-cachen heter `kk3-motor-v1`, så att en gammal KK2-sida inte fortsätter styra den nya firmware.
+`deploy_web.py` kopierar `web/dist` till `esp32/data`. Sidans resurser skickas med `Cache-Control: no-store`. Service Worker-cachen heter `kk3-motor-v1`, så att en cachad äldre sida inte fortsätter styra motorerna.
 
 Firmware ligger i `esp32/`. Bygg och ladda upp både firmware och LittleFS med PlatformIO-miljön `freenove_esp32s3`. Motormodulen kommer från `MotorController/MotorController.cpp`.
 
