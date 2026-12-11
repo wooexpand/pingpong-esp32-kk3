@@ -1,34 +1,34 @@
 # PingPong KK3
 
-KK3 在 KK2 的本地网页和 WebSocket 上，把两路 LED 换成上电机和下电机。KK2 的历史和原先的 LED 演示仍在 `pingpong-kk2/`，这里没有改它。
+KK3 tar den lokala webbsidan och WebSocket från KK2 och byter de två LED-utgångarna mot en övre och en undre motor. KK2:s historik och den ursprungliga LED-demon finns kvar i `pingpong-kk2/` och är oförändrad här.
 
-这是原型。通信超时和断线停机是软件保护，不是工业级安全认证，也没有硬件急停。
+Det här är en prototyp. Timeout vid utebliven kommunikation och stopp vid frånkoppling är programvaruskydd. Det är inte en industriellt certifierad säkerhetsfunktion, och det finns inget nödstopp i hårdvaran.
 
-## KK2 与 KK3
+## KK2 och KK3
 
 | | KK2 | KK3 |
 | --- | --- | --- |
-| 输出 | GPIO14、GPIO15 上的 LED | 同样两脚，接到两块 Adafruit 5648 |
-| 页面 | 两颗 LED 的亮度 | 上电机、下电机，0–100% PWM |
-| 启动 | 按开始后灯才亮 | 按开始后电机才转；停止时改滑块不会转 |
-| 超时 | 约 60 秒无命令 | 心跳 500 ms，超过 2000 ms 无心跳就停机 |
-| 断线 | 最后一个页面断开后停 | 控制会话断开立刻停，重连后不会自动再转 |
+| Utgång | LED på GPIO14 och GPIO15 | Samma två ben, anslutna till två Adafruit 5648 |
+| Sida | Ljusstyrka för två lysdioder | Övre och undre motor, 0–100 % PWM |
+| Start | Lampan tänds först efter start | Motorerna snurrar först efter start. I stoppat läge gör reglagen inget |
+| Timeout | Ungefär 60 sekunder utan kommando | Hjärtslag var 500 ms. Inget hjärtslag på mer än 2000 ms stoppar motorerna |
+| Frånkoppling | Stopp när den sista sidan kopplar från | Styrsessionen stoppar direkt. Återanslutning startar inte om |
 
-## 硬件
+## Hårdvara
 
-已在台架上用过的参数，固件里没有改：
+Värden som redan använts på testriggen. De är oförändrade i firmware:
 
-- ESP32-S3，Arduino-ESP32 3.x 使用 `ledcAttach()` / `ledcWrite()`
-- 上电机 GPIO14，下电机 GPIO15
-- PWM 2000 Hz，12 位，0–4095
-- 两块 Adafruit 5648。电机电源是充电宝 5 V 经 Electrokit EKM043 得到的 3.3 V
-- ESP32、EKM043、两块驱动器共地
-- 百分比是 PWM 控制量，不是测到的转速
-- 没有电量测量，页面不显示电池或续航
+- ESP32-S3. Arduino-ESP32 3.x använder `ledcAttach()` / `ledcWrite()`
+- Övre motor på GPIO14, undre motor på GPIO15
+- PWM 2000 Hz, 12 bitar, 0–4095
+- Två Adafruit 5648. Motormatningen är 3,3 V, från en powerbank på 5 V via Electrokit EKM043
+- ESP32, EKM043 och båda drivstegen har gemensam jord
+- Procenttalet är en PWM-styrsignal, inte ett uppmätt varvtal
+- Ingen mätning av laddningsnivå. Sidan visar varken batteri eller återstående drifttid
 
-## 编译
+## Bygge
 
-网页在 `web/`：
+Webben ligger i `web/`:
 
 ```text
 npm install
@@ -36,80 +36,80 @@ npm run build
 python ../tools/deploy_web.py
 ```
 
-`deploy_web.py` 把 `web/dist` 复制到 `esp32/data`。页面资源带 `Cache-Control: no-store`，Service Worker 的缓存名是 `kk3-motor-v1`，避免旧版 KK2 页面继续控制新固件。
+`deploy_web.py` kopierar `web/dist` till `esp32/data`. Sidans resurser skickas med `Cache-Control: no-store`. Service Worker-cachen heter `kk3-motor-v1`, så att en gammal KK2-sida inte fortsätter styra den nya firmware.
 
-固件在 `esp32/`，用 PlatformIO 环境 `freenove_esp32s3` 编译并上传固件和 LittleFS。电机模块来自 `MotorController/MotorController.cpp`。
+Firmware ligger i `esp32/`. Bygg och ladda upp både firmware och LittleFS med PlatformIO-miljön `freenove_esp32s3`. Motormodulen kommer från `MotorController/MotorController.cpp`.
 
-串口台架程序仍单独放着，不启动 Wi-Fi：
+Serieportsprogrammen för testriggen ligger kvar för sig och startar inte Wi-Fi:
 
-- `MotorPwmTest/`：已经烧录并在双电机上试过的版本
-- `MotorController/`：同一套电机控制的串口命令版本
+- `MotorPwmTest/`: versionen som redan flashats och provats med båda motorerna
+- `MotorController/`: samma motorstyrning, med kommandon över serieporten
 
-监视串口时加上 `dtr=off,rts=off`，否则打开端口会复位这块板。
+Ange `dtr=off,rts=off` vid seriell övervakning. Annars återställs kortet när porten öppnas.
 
-## 使用
+## Användning
 
-1. 手机连接 Wi-Fi `PingPong-ESP32`，密码 `pingpong123`。部署到实验室以外之前要改密码。
-2. 浏览器打开 `http://192.168.4.1`。
-3. 未连接时开始按钮不可用，状态是未连接。
-4. 停止状态下可以改滑块和预设，电机保持不动。
-5. 按开始后，两路按缓启动升到目标。预设是平射 70/70、上旋 95/55、下旋 55/95，这些还要用真实发球校准。
-6. 停止会立刻把两路 PWM 写成 0，滑块上的目标还留着，但不会自己再转。
+1. Anslut telefonen till Wi-Fi-nätet `PingPong-ESP32`, lösenord `pingpong123`. Byt lösenord innan användning utanför labbet.
+2. Öppna `http://192.168.4.1` i webbläsaren.
+3. Startknappen är avstängd när sidan inte är ansluten. Status visas som ej ansluten.
+4. I stoppat läge kan reglage och förinställningar ändras. Motorerna står stilla.
+5. Efter start rampar båda kanalerna mjukt upp till målet. Förinställningarna är flat 70/70, topspin 95/55 och backspin 55/95. De ska fortfarande kalibreras mot riktiga servar.
+6. Stopp skriver genast 0 till båda PWM-utgångarna. Målet på reglagen finns kvar, men motorerna startar inte av sig själva.
 
-同一时间只有第一个连上的页面能控制。其他页面能看状态，命令会被拒绝。控制页断开后电机停止，必须重新连接再按开始。
+Bara den först anslutna sidan får styra. Övriga sidor kan läsa status, men deras kommandon avvisas. När styrsidan kopplar från stannar motorerna. Man måste ansluta igen och trycka på start.
 
 ## WebSocket
 
-端口 81。文本帧仍然是紧凑 JSON。
+Port 81. Textramarna är fortfarande kompakt JSON.
 
-| 方向 | 帧 | 作用 |
+| Riktning | Ram | Verkan |
 | --- | --- | --- |
-| 浏览器 → 板 | `{"t":"start","a":70,"b":70}` | 开始。`a`、`b` 可省略，这时用板上已保存的目标 |
-| 浏览器 → 板 | `{"t":"stop"}` | 立刻停止，优先级最高 |
-| 浏览器 → 板 | `{"t":"level","a":70,"b":60}` | 设置目标。未运行时只保存，PWM 仍为 0 |
-| 浏览器 → 板 | `{"t":"hb"}` | 心跳，每 500 ms |
-| 板 → 浏览器 | `{"t":"hello","id":0,"ctrl":0}` | 本连接编号和控制会话编号 |
-| 板 → 浏览器 | `{"t":"status",...}` | `state`、`running`、`a`/`b` 目标、`au`/`al` 实际输出、`du`/`dl` 占空比、`ctrl` |
-| 板 → 浏览器 | `{"t":"reject","reason":"busy"}` | 不是当前控制会话 |
+| Webbläsare → kort | `{"t":"start","a":70,"b":70}` | Start. `a` och `b` kan utelämnas. Då används målet som redan sparats på kortet |
+| Webbläsare → kort | `{"t":"stop"}` | Omedelbart stopp, högsta prioritet |
+| Webbläsare → kort | `{"t":"level","a":70,"b":60}` | Sätter målet. När motorerna inte kör sparas bara värdet, och PWM förblir 0 |
+| Webbläsare → kort | `{"t":"hb"}` | Hjärtslag, var 500 ms |
+| Kort → webbläsare | `{"t":"hello","id":0,"ctrl":0}` | Den här anslutningens nummer och styrsessionens nummer |
+| Kort → webbläsare | `{"t":"status",...}` | `state`, `running`, mål `a`/`b`, faktisk utsignal `au`/`al`, pulskvot `du`/`dl`, `ctrl` |
+| Kort → webbläsare | `{"t":"reject","reason":"busy"}` | Inte den aktuella styrsessionen |
 
-`a` 和 `b` 必须是 0–100 的整数，而且要成对出现。非法 JSON、未知命令、错误参数不会启动电机。
+`a` och `b` ska vara heltal mellan 0 och 100, och de ska skickas som par. Ogiltig JSON, okända kommandon och felaktiga parametrar startar inte motorerna.
 
-HTTP `/api/status`、`/api/start`、`/api/motors`、`/api/stop` 还在。已有 WebSocket 控制会话时，HTTP 的开始和调速返回 409。HTTP 停止仍然有效。
+HTTP-vägarna `/api/status`, `/api/start`, `/api/motors` och `/api/stop` finns kvar. När en WebSocket-styrsession redan är aktiv svarar HTTP-start och hastighetsändring med 409. HTTP-stopp fungerar fortfarande.
 
-## 安全与能耗
+## Säkerhet och energi
 
-这些都在 ESP32 上执行，不靠浏览器单独保证：
+Allt detta körs på ESP32 och förlitar sig inte på webbläsaren ensam:
 
-- 上电 PWM 为 0
-- PWM 初始化失败则保持停止，页面状态为错误
-- 控制连接断开立刻停止
-- 运行中超过 2000 ms 没有心跳或命令，也会停止
-- 重连不会自动恢复运行
-- 停止会清掉缓启动，并立刻写 0
-- 缓启动每 25 ms 变化 1%，不使用长时间 `delay()`
-- 停止后 PWM 为 0，电机不再吃控制功率
+- PWM är 0 vid uppstart
+- Om PWM-initieringen misslyckas förblir motorerna stoppade och sidan visar fel
+- Styranslutningen stoppar omedelbart vid frånkoppling
+- Under körning stoppar systemet också om varken hjärtslag eller kommando kommit på mer än 2000 ms
+- Återanslutning återupptar inte körningen
+- Stopp avbryter mjukstarten och skriver 0 direkt
+- Mjukstarten ändras med 1 % var 25 ms och använder inte långa `delay()`
+- Efter stopp är PWM 0, och motorerna tar inte längre någon driveffekt från styrningen
 
-没有测量过节能比例或续航时间。
+Hur stor andel energi som sparas, och hur länge driften räcker, har inte mätts.
 
-## 测试
+## Test
 
-串口双电机命令已在硬件上试过。手机网页与实物电机的端到端测试已验证通过：手机连接 `PingPong-ESP32`，在浏览器里开始、调速和停止，两台电机按页面命令动作。
+Kommandon för båda motorerna över serieport har provats på hårdvaran. Ett test från telefonens webbsida till de fysiska motorerna är också godkänt: telefonen ansluter till `PingPong-ESP32`, och start, varvtalsändring och stopp i webbläsaren får båda motorerna att följa sidans kommandon.
 
-已在手机和电机上确认的项目：
+Kontrollerat på telefon och motorer:
 
-- 开始和停止
-- 上电机、下电机单独调速，以及两台一起转
-- 平射、上旋、下旋
-- 停止时拖动滑块，确认电机不动
-- 关掉 Wi-Fi、拔掉网页、让手机进后台
-- 心跳超时（可临时把页面心跳停掉）
-- 重新连接和重启 ESP32 后，必须再按开始
-- 发送超出 0–100 的参数
-- 两部手机同时打开页面
+- Start och stopp
+- Separat varvtal för övre respektive undre motor, samt båda samtidigt
+- Flat, topspin och backspin
+- Reglagen dras medan motorerna är stoppade, och de står stilla
+- Wi-Fi stängs av, sidan stängs och telefonen läggs i bakgrunden
+- Timeout för hjärtslag (sidans hjärtslag kan tillfälligt stängas av)
+- Efter ny anslutning och efter omstart av ESP32 krävs ett nytt tryck på start
+- Parametrar utanför intervallet 0–100
+- Två telefoner med sidan öppen samtidigt
 
-## 当前限制
+## Nuvarande begränsningar
 
-- 电机电源是 3.3 V，不是最终的 12 V 方案
-- 没有电流、温度、转速和电量传感器
-- 没有硬件急停
-- 预设转速还没有用真实发球校准
+- Motormatningen är 3,3 V, inte den slutliga lösningen på 12 V
+- Inga sensorer för ström, temperatur, varvtal eller laddningsnivå
+- Inget nödstopp i hårdvaran
+- De förinställda varvtalen är inte kalibrerade mot riktiga servar
